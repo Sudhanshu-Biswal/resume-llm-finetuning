@@ -1,0 +1,89 @@
+# ── Model ─────────────────────────────────────────────────────────────────────
+model:
+  base_model: "Qwen/Qwen3.5-9B"
+  # Qwen3.5-9B selected after testing:
+  # - Qwen3 7B: failed on international languages
+  # - Qwen3.5 4B: failed on multiple use cases
+  # - Qwen3.5 9B: passed across use cases and languages → selected
+  load_in_4bit: true
+  dtype: "bfloat16"
+
+# ── QLoRA ─────────────────────────────────────────────────────────────────────
+lora:
+  r: 16                    # rank — balance between capacity and efficiency
+  lora_alpha: 32           # scaling factor — 2x rank is standard
+  lora_dropout: 0.05
+  bias: "none"
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  # All attention + MLP layers targeted
+  # Writing-help tasks need both attention (style) and MLP (content)
+
+# ── Training ──────────────────────────────────────────────────────────────────
+training:
+  output_dir: "./outputs/qwen3.5-9b-resume"
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 4
+  gradient_accumulation_steps: 4
+  # Effective batch size: 4 × 4 = 16
+  # Large enough for stable gradients on writing tasks
+
+  learning_rate: 2.0e-4
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.05
+
+  max_seq_length: 2048
+  # Writing tasks: resume bullets ~512, cover letters ~1800
+  # 2048 covers all task types with room for prompt
+
+  logging_steps: 10
+  eval_steps: 100
+  save_steps: 100
+  save_total_limit: 3
+
+  fp16: false
+  bf16: true              # A100/H100 native — faster than fp16
+
+  dataloader_num_workers: 4
+  group_by_length: true   # reduces padding waste — faster training
+
+# ── Dataset ───────────────────────────────────────────────────────────────────
+dataset:
+  # Public HuggingFace proxy for BOLD's proprietary writing data
+  # In production: proprietary resume corpus across multiple platforms
+  primary: "ahmedheakl/resume-corpus"
+  secondary: "job-search/resume-job-description-pairs"
+  max_samples: 50000
+  train_split: 0.9
+  eval_split: 0.1
+  seed: 42
+
+  # Task distribution in training data
+  # Mirrors production request distribution
+  task_weights:
+    improve_work_history: 0.40   # highest volume use case
+    grammar_correction: 0.20
+    improve_summary: 0.15
+    cover_letter: 0.15
+    improve_skills: 0.10
+
+# ── GPU ───────────────────────────────────────────────────────────────────────
+hardware:
+  training_gpu: "A100-40GB"
+  # A100 40GB chosen for training:
+  # Qwen3.5-9B QLoRA 4-bit: ~12-14GB weights + ~8-10GB gradients
+  # A100 40GB gives comfortable headroom
+  # H100 faster but overkill for 9B — save for serving
+
+  serving_gpu: "A10-24GB"
+  # A10 24GB for serving:
+  # Qwen3.5-9B FP16: 18-20GB — fits cleanly
+  # Sufficient throughput for writing-help workloads
+  # (max_tokens 256-1024, short outputs)

@@ -1,0 +1,50 @@
+# vLLM serving configuration
+# Optimised for writing-help workloads (short outputs, high concurrency)
+# Based on throughput analysis of production writing-help traffic
+
+model:
+  path: "./outputs/qwen3.5-9b-resume"
+  # Or HuggingFace repo: your-username/qwen3.5-9b-resume-writing
+
+server:
+  host: "0.0.0.0"
+  port: 8000
+
+engine:
+  # Disable reasoning mode — writing tasks don't need CoT
+  # Reasoning mode increases output tokens and KV-cache lifetime
+  # For Qwen3.5: set enable_thinking=False in chat template
+  enable_thinking: false
+
+  gpu_memory_utilization: 0.92
+  # Start at 0.92, increase to 0.94 if stable for 24h
+  # Do not exceed 0.95
+
+  max_model_len: 4096
+  # Context pooling — two pools based on task type:
+  # Pool A (short): resume bullets, grammar, skills → 1024
+  # Pool B (long): cover letters, summaries → 4096
+  # Route by prompt length at ingestion
+
+  max_num_seqs: 256
+  # H100-class: 256 concurrent sequences
+  # A10: reduce to 64-128
+
+  max_num_batched_tokens: 16384
+  # Keeps GPU saturated via continuous batching
+
+  quantization: null
+  # Serve at FP16 for quality
+  # Switch to AWQ for +50-80% throughput if needed
+  # AWQ models: Qwen/Qwen3.5-9B-AWQ (available on HF)
+
+generation:
+  # Writing-help optimal sampling (instant mode, no thinking)
+  temperature: 0.7
+  top_p: 0.8
+  max_tokens: 256        # ideal for bullets/grammar/skills
+  # max_tokens: 1024     # upper bound for cover letters
+
+  # Qwen3.5 instant mode trigger
+  # Add /nothink to prompts for per-request thinking disable
+  # Or use hard switch: enable_thinking=False at engine level

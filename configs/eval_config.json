@@ -1,0 +1,47 @@
+{
+  "evaluation": {
+    "models_to_compare": [
+      {
+        "name": "base_qwen3_5_9b",
+        "label": "Base Qwen3.5-9B",
+        "type": "local",
+        "model_path": "Qwen/Qwen3.5-9B"
+      },
+      {
+        "name": "finetuned_qwen3_5_9b",
+        "label": "Fine-tuned Qwen3.5-9B",
+        "type": "local",
+        "model_path": "./outputs/qwen3.5-9b-resume"
+      },
+      {
+        "name": "gpt4o_mini",
+        "label": "GPT-4o-mini (baseline)",
+        "type": "openai",
+        "model_id": "gpt-4o-mini"
+      }
+    ],
+    "num_test_cases": 50,
+    "num_judge_runs": 3,
+    "pass_threshold": 4.0,
+    "tasks": [
+      "improve_work_history",
+      "grammar_correction",
+      "improve_summary",
+      "cover_letter",
+      "improve_skills"
+    ],
+    "judge": {
+      "j1_model": "gpt-4o-mini",
+      "j2_model": "gpt-4o-mini",
+      "boss_model": "gpt-4o"
+    },
+    "metrics": [
+      "boss_score",
+      "j1_structural_score",
+      "j2_qualitative_score",
+      "rouge_l",
+      "bert_score",
+      "pass_rate"
+    ]
+  }
+}
